@@ -8,6 +8,9 @@
   unit tests for `lib/ha.js`.
 - 2026-12-10, 1.2.2: writable registers as HA number/switch/select (`mqtt.discovery_writable`),
   background reading of unpolled writable registers.
+- 2026-12-10: owner's VVM500.json taken over; duplicate titles get unique HA entity ids
+  (`ha.duplicateTitles`); owner's node-red-contrib-nibepi changes reviewed and merged there
+  (see that repo's `docs/PLAN.md`).
 
 ## Not tested on hardware
 - Nothing in 1.2.2 has run against a real pump yet (no hardware in the coding session).

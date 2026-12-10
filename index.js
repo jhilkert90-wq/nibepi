@@ -1361,12 +1361,18 @@ function onMQTTMessage(topic, message, packet) {
         removeRegister(parts[0])
     }
 }
+let dupCache = { list: null, set: new Set() };
+const registerDuplicates = () => {
+    if(dupCache.list!==register || dupCache.size!==register.length) dupCache = { list: register, size: register.length, set: ha.duplicateTitles(register) };
+    return dupCache.set;
+};
 const discoveryOptions = () => ({
     topic: mqttTopic(),
     systemId: getSystemId(),
     model: (model!=="" ? model : (config.system!==undefined ? config.system.pump : undefined)),
     firmware: (firmware!=="" ? firmware : (config.system!==undefined ? config.system.firmware : undefined)),
     version: nibepi_version,
+    duplicates: registerDuplicates(),
 });
 async function addMQTTdiscovery(data) {
     if(config.mqtt===undefined) {

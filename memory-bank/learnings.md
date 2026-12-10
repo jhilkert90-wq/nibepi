@@ -12,5 +12,8 @@
   is NaN (curve adjustment silently stopped).
 - Upstream issue #38 (Mar 2025) "Incorrect and missing entity attributes in Home Assistant" is
   the same problem as the owner's.
+- VVM500.json has 14 titles used by several registers (night cooling, F135 relay status, BT22,
+  cut-off frequency); HA would suffix entity ids `_2` in random order, so ids include the
+  register number for those.
 - Model files: 1226 kWh registers across all models; 16-bit kWh/Wh registers are settings
   (meter factors), not counters. Some model files contain a broken `�C` unit.

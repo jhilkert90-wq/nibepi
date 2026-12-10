@@ -17,5 +17,8 @@ _Last updated: 2026-12-10 (1.2.2)_
   number/switch/select entity; unpolled ones are read in the background (one per 10 s).
 - Next for the owner: set `discovery: true` and `discovery_writable: true`; after ~75 min all
   ~450 writable VVM 500 registers should be in HA; check a few (heat offset, room setpoint).
+- Owner adapted VVM500.json and node-red-contrib-nibepi files themselves; merged with fixes.
+  Open to confirm on the pump: blocked frequency band 1 registers (48666 with 49413/49429, or
+  48666/48668/48670, or 49397); 42395/42393 are heat-meter values, not compressor electricity.
 - Open: whether HA accepts `default_entity_id` on the owner's HA version (fallback: entity ids
   get the device-name prefix); whether a set allowlist should be configured.

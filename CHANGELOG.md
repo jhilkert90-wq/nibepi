@@ -3,6 +3,17 @@
 All notable changes of this fork. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Details: [docs/FORK.md](docs/FORK.md).
 
+## [Unreleased]
+
+### Changed
+- VVM500 model file updated by the owner: 22 registers added (among them the blocked
+  frequency bands 48665–48669, 49389–49429), 6 removed (48659–48664), 5 changed (40043 title,
+  41928, 44065, 47046, 48467 limits).
+
+### Fixed
+- Home Assistant: registers with the same title (e.g. several "Night cooling" registers) no
+  longer collide; their entity id and name get the register number.
+
 ## [1.2.2] - 2026-12-10
 
 ### Fixed

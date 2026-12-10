@@ -199,3 +199,21 @@ test('discoveryEntity: number, switch, select and read-only', () => {
     assert.strictEqual('command_topic' in ro.payload, false);
     assert.strictEqual(ha.discoveryTopic('abc', { register: '47011' }, 'number'), 'homeassistant/number/nibepi_abc/47011/config');
 });
+
+test('duplicated titles get unique entity ids and names', () => {
+    const regs = [
+        { register: '48665', titel: 'Cut off frequency activated 2', mode: 'R/W', size: 'u8', factor: 1, min: '0', max: '1' },
+        { register: '49389', titel: 'Cut off frequency activated 2', mode: 'R/W', size: 'u8', factor: 1, min: '0', max: '1' },
+        { register: '40004', titel: 'BT1 Outdoor Temperature', mode: 'R', size: 's16', factor: 10, unit: '°C' },
+    ];
+    const dups = ha.duplicateTitles(regs);
+    assert.equal(dups.size, 1);
+    const opts = { topic: 'nibe/', systemId: 'abc', version: 'x', duplicates: dups };
+    const a = ha.discoveryEntity(regs[0], opts, true).payload;
+    const b = ha.discoveryEntity(regs[1], opts, true).payload;
+    assert.notEqual(a.default_entity_id, b.default_entity_id);
+    assert.match(b.default_entity_id, /_49389$/);
+    assert.equal(b.name, 'Cut off frequency activated 2 (49389)');
+    const c = ha.discoveryPayload(regs[2], opts);
+    assert.equal(c.default_entity_id, 'sensor.nibe_bt1_outdoor_temperature');
+});
