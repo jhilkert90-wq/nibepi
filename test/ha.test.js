@@ -1,0 +1,146 @@
+'use strict';
+// Run with: node --test test/
+const test = require('node:test');
+const assert = require('node:assert');
+const ha = require('../lib/ha');
+
+test('toSigned: s32 two complement, including the old off-by-two cases', () => {
+    assert.strictEqual(ha.toSigned('s32', 4294967295), -1);
+    assert.strictEqual(ha.toSigned('s32', 4294967294), -2);
+    assert.strictEqual(ha.toSigned('s32', 2147483647), 2147483647);
+    assert.strictEqual(ha.toSigned('s32', 2147483648), -2147483648);
+    // Values built with JS bit operators are already signed and stay as they are.
+    assert.strictEqual(ha.toSigned('s32', -1500), -1500);
+});
+
+test('toSigned: s16, s8 and u32', () => {
+    assert.strictEqual(ha.toSigned('s16', 65535), -1);
+    assert.strictEqual(ha.toSigned('s16', 32767), 32767);
+    assert.strictEqual(ha.toSigned('s16', -5), -5);
+    assert.strictEqual(ha.toSigned('s8', 128), -128);
+    assert.strictEqual(ha.toSigned('s8', 255), -1);
+    assert.strictEqual(ha.toSigned('s8', 127), 127);
+    assert.strictEqual(ha.toSigned('s8', 65535), -1);
+    assert.strictEqual(ha.toSigned('u32', -1), 4294967295);
+    assert.strictEqual(ha.toSigned('u16', 65535), 65535);
+});
+
+test('isSentinel: missing-sensor values', () => {
+    assert.strictEqual(ha.isSentinel('s16', -32768), true);
+    assert.strictEqual(ha.isSentinel('s16', -400), false);
+    assert.strictEqual(ha.isSentinel('u16', 65535), false);
+});
+
+test('parseNumberPayload', () => {
+    assert.strictEqual(ha.parseNumberPayload(Buffer.from('21,5')), 21.5);
+    assert.strictEqual(ha.parseNumberPayload(Buffer.from(' -3 ')), -3);
+    assert.strictEqual(ha.parseNumberPayload(Buffer.from('unavailable')), undefined);
+    assert.strictEqual(ha.parseNumberPayload(Buffer.from('')), undefined);
+});
+
+test('coerceNumber repairs Buffers stored in the config', () => {
+    const stored = JSON.parse(JSON.stringify({ v: Buffer.from('2') })).v;
+    assert.deepStrictEqual(stored, { type: 'Buffer', data: [50] });
+    assert.strictEqual(ha.coerceNumber(stored), 2);
+    assert.strictEqual(ha.coerceNumber(Buffer.from('-1.5')), -1.5);
+    assert.strictEqual(ha.coerceNumber('3'), 3);
+    assert.strictEqual(ha.coerceNumber(4), 4);
+});
+
+test('isCommandAllowed: retained commands and allowlist', () => {
+    assert.strictEqual(ha.isCommandAllowed(['47011', 'set'], true, []), false);
+    assert.strictEqual(ha.isCommandAllowed(['47011', 'set'], false, []), true);
+    assert.strictEqual(ha.isCommandAllowed(['47011', 'set'], false, ['47011']), true);
+    assert.strictEqual(ha.isCommandAllowed(['47012', 'set'], false, [47011]), false);
+    assert.strictEqual(ha.isCommandAllowed(['47011', 'get'], true, ['1']), true);
+    assert.strictEqual(ha.isCommandAllowed(['40004'], true, []), true);
+    assert.strictEqual(ha.isCommandAllowed(['40004', 'add'], true, []), false);
+});
+
+test('describeUnit maps NIBE units to Home Assistant', () => {
+    assert.deepStrictEqual(ha.describeUnit({ unit: '°C', size: 's16' }),
+        { unit: '°C', device_class: 'temperature', state_class: 'measurement' });
+    assert.strictEqual(ha.describeUnit({ unit: 'ºC' }).unit, '°C');
+    assert.strictEqual(ha.describeUnit({ unit: 'A' }).device_class, 'current');
+    assert.strictEqual(ha.describeUnit({ unit: 'W' }).device_class, 'power');
+    assert.strictEqual(ha.describeUnit({ unit: 'V' }).device_class, 'voltage');
+    assert.strictEqual(ha.describeUnit({ unit: 'Hz' }).device_class, 'frequency');
+    assert.deepStrictEqual(ha.describeUnit({ unit: '%RH' }),
+        { unit: '%', device_class: 'humidity', state_class: 'measurement' });
+    assert.deepStrictEqual(ha.describeUnit({ unit: 'l/m' }),
+        { unit: 'L/min', device_class: 'volume_flow_rate', state_class: 'measurement' });
+    assert.deepStrictEqual(ha.describeUnit({ unit: ' ' }), {});
+    assert.deepStrictEqual(ha.describeUnit({ unit: '' }), {});
+    assert.deepStrictEqual(ha.describeUnit({ unit: '1' }), {});
+    assert.deepStrictEqual(ha.describeUnit({ unit: '°C', map: [{ 0: 'Off' }] }), {});
+});
+
+test('describeUnit: counters versus settings', () => {
+    assert.deepStrictEqual(ha.describeUnit({ unit: 'kWh', size: 'u32', titel: 'Heat Meter - Heat Cpr EP14' }),
+        { unit: 'kWh', device_class: 'energy', state_class: 'total_increasing' });
+    assert.deepStrictEqual(ha.describeUnit({ unit: 'Wh', size: 'u16', titel: 'Energy Meter Factor X22' }),
+        { unit: 'Wh' });
+    assert.deepStrictEqual(ha.describeUnit({ unit: 'h', size: 'u32', titel: 'EB101-EP14 Tot. op.time compr' }),
+        { unit: 'h', device_class: 'duration', state_class: 'total_increasing' });
+    assert.deepStrictEqual(ha.describeUnit({ unit: 'h', size: 'u8', titel: 'Fan return time 1' }),
+        { unit: 'h', device_class: 'duration', state_class: 'measurement' });
+    assert.strictEqual(ha.describeUnit({ unit: 'secs' }).unit, 's');
+    assert.strictEqual(ha.describeUnit({ unit: 'days' }).unit, 'd');
+});
+
+test('discoveryPayload has unique_id, device, availability and keeps the entity id', () => {
+    const reg = { register: '40004', titel: 'BT1 Outdoor Temperature', unit: '°C', size: 's16', mode: 'R' };
+    const p = ha.discoveryPayload(reg, { topic: 'nibe/', systemId: 'abc123', model: 'VVM500', firmware: 9443, version: '1.2.2' });
+    assert.strictEqual(p.unique_id, 'nibepi_abc123_40004');
+    assert.strictEqual(p.default_entity_id, 'sensor.nibe_bt1_outdoor_temperature');
+    assert.strictEqual(p.state_topic, 'nibe/40004');
+    assert.strictEqual(p.availability_topic, 'nibe/status');
+    assert.deepStrictEqual(p.device.identifiers, ['nibepi_abc123']);
+    assert.strictEqual(p.device.name, 'NIBE VVM500');
+    assert.strictEqual(p.device.sw_version, '9443');
+    assert.strictEqual(p.device_class, 'temperature');
+    assert.strictEqual(p.state_class, 'measurement');
+    assert.strictEqual(ha.discoveryTopic('abc123', reg), 'homeassistant/sensor/nibepi_abc123/40004/config');
+    assert.strictEqual(ha.legacyDiscoveryTopic(reg), 'homeassistant/sensor/40004/config');
+});
+
+test('discoveryPayload leaves out unit fields for unitless registers', () => {
+    const p = ha.discoveryPayload({ register: '45001', titel: 'Alarm', unit: '', size: 's16' },
+        { topic: 'nibe/', systemId: 'x', model: 'VVM500' });
+    assert.strictEqual('unit_of_measurement' in p, false);
+    assert.strictEqual('device_class' in p, false);
+    assert.strictEqual('state_class' in p, false);
+});
+
+test('slug handles umlauts and symbols', () => {
+    assert.strictEqual(ha.slug('Värmepump BT1 (°C)'), 'varmepump_bt1_c');
+});
+
+test('systemIdFromMac matches the old cloud id', () => {
+    const id = ha.systemIdFromMac('b8:27:eb:12:34:56');
+    assert.match(id, /^[0-9a-f]{10}$/);
+    assert.strictEqual(id, ha.systemIdFromMac('00:00:eb:12:34:56'));
+});
+
+test('alarmResetDecision: resets, waits, limits and forgets', () => {
+    const state = {};
+    const opts = { ids: [251], maxPerHour: 3, minIntervalMs: 120000 };
+    let t = 1000000;
+    assert.deepStrictEqual(ha.alarmResetDecision(251, t, state, opts), { reset: true, reason: 'reset' });
+    assert.strictEqual(ha.alarmResetDecision(251, t + 30000, state, opts).reason, 'too_soon');
+    assert.strictEqual(ha.alarmResetDecision(251, t + 120000, state, opts).reset, true);
+    assert.strictEqual(ha.alarmResetDecision(251, t + 240000, state, opts).reset, true);
+    assert.strictEqual(ha.alarmResetDecision(251, t + 360000, state, opts).reason, 'limit');
+    // After an hour the old attempts no longer count.
+    assert.strictEqual(ha.alarmResetDecision(251, t + 3600000 + 1, state, opts).reset, true);
+    assert.strictEqual(ha.alarmResetDecision(162, t + 4000000, state, opts).reason, 'not_in_list');
+    assert.strictEqual(ha.alarmResetDecision(0, t + 4000000, state, opts).reason, 'no_alarm');
+    assert.deepStrictEqual(state.attempts, []);
+});
+
+test('safeModelName rejects paths', () => {
+    assert.strictEqual(ha.safeModelName('VVM500'), 'VVM500');
+    assert.strictEqual(ha.safeModelName('RMU40_S1'), 'RMU40_S1');
+    assert.strictEqual(ha.safeModelName('../../etc/passwd'), undefined);
+    assert.strictEqual(ha.safeModelName(undefined), undefined);
+});

@@ -1,0 +1,16 @@
+# Learnings
+
+- On the serial (F-series) path, s32 values are combined with JS bit operators and are already
+  signed; upstream's `- 4294967294` only hit the value 2147483647. In `decodeS` (S-series) the
+  formula was really off by two.
+- Alarm 45001 holds only the most severe current alarm; a second, more severe alarm hides 251.
+- Upstream checked the alarm only when the pump sent its product-info message (0x6D) and did
+  not verify that the reset worked.
+- The write token (0x6B) carries one write; with LIFO, a busy flow could starve older writes.
+- MQTT messages handed to `setData` were Buffers; `Number(buffer)` happens to work, but a
+  Buffer stored in `config.json` becomes `{"type":"Buffer","data":[...]}` and `Number()` of it
+  is NaN (curve adjustment silently stopped).
+- Upstream issue #38 (Mar 2025) "Incorrect and missing entity attributes in Home Assistant" is
+  the same problem as the owner's.
+- Model files: 1226 kWh registers across all models; 16-bit kWh/Wh registers are settings
+  (meter factors), not counters. Some model files contain a broken `�C` unit.

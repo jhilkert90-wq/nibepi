@@ -1,5 +1,5 @@
 {
-    "version":"1.2.1",
+    "version":"1.2.2",
     "registers":[],
     "connection": {
         "enable":"serial",
@@ -14,7 +14,7 @@
         "port":"/dev/ttyAMA0"
     },
     "update":{
-        "version":"1.2.1"
+        "version":"1.2.2"
     },
     "home": {
         "adjust_s1":0,
@@ -26,10 +26,20 @@
         "port":"1883",
         "user":"",
         "pass":"",
-        "topic":"nibe/modbus/"
+        "topic":"nibe/modbus/",
+        "discovery":false,
+        "set_allowlist":[]
     },
     "system": {
-        "readonly": true
+        "readonly": true,
+        "telemetry": false,
+        "alarm_reset": {
+            "enable": true,
+            "ids": [251],
+            "poll_s": 60,
+            "retry_s": 120,
+            "max_per_hour": 10
+        }
     },
     "hotwater": {
         "enable_autoluxury": false,
