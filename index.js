@@ -456,6 +456,31 @@ const startAlarmWatch = () => {
     if(alarmTimer!==undefined) return;
     alarmTimer = setInterval(() => { checkAlarm('poll'); },alarmOptions().pollMs);
     checkAlarm('start');
+    startWritableRefresh();
+}
+// ---- writable registers for Home Assistant (mqtt.discovery_writable)
+// Writable registers that are not polled are read one at a time in the background, so that their
+// HA entities exist and show the pump's value without slowing down the normal polling.
+let writableTimer;
+let writableIndex = 0;
+const startWritableRefresh = () => {
+    if(writableTimer!==undefined) return;
+    let interval = (config.mqtt!==undefined && config.mqtt.discovery_writable_interval_s!==undefined) ? Number(config.mqtt.discovery_writable_interval_s) : 10;
+    if(!(interval>=2)) interval = 10;
+    writableTimer = setInterval(() => {
+        if(config.mqtt===undefined || config.mqtt.discovery!==true || !config.mqtt.discovery_writable) return;
+        if(mqtt_client===undefined || mqtt_client.connected!==true) return;
+        let list = register.filter(reg => ha.isWritableEntity(reg,config.mqtt.discovery_writable,config.mqtt.set_allowlist)
+            && (config.registers===undefined || config.registers.findIndex(j => j == reg.register)===-1)
+            && reg.register.charAt(0)!=="1");
+        if(list.length===0) return;
+        if(writableIndex>=list.length) writableIndex = 0;
+        let reg = list[writableIndex];
+        writableIndex++;
+        reqData(reg.register).catch(err => {
+            logx(`Writable register ${reg.register} could not be read: ${err}`,'debug',"MQTT");
+        });
+    },interval*1000);
 }
 const announcment = (msg,cb) => {
     const checkPump = (data,callback) => {
@@ -1351,14 +1376,21 @@ async function addMQTTdiscovery(data) {
     if(config.mqtt.discovery===true) {
         let key = String(data.register);
         if(mqttDiscoverySensors.includes(key)) return;
-        if(config.registers===undefined || config.registers.findIndex(j => j == data.register)===-1) return;
+        let polled = (config.registers!==undefined && config.registers.findIndex(j => j == data.register)!==-1);
+        if(polled===false && !ha.isWritableEntity(data,config.mqtt.discovery_writable,config.mqtt.set_allowlist)) return;
         let opts = discoveryOptions();
         if(opts.systemId===undefined) return;
         mqttDiscoverySensors.push(key);
-        let payload = ha.discoveryPayload(data,opts);
-        // Remove the entity of older versions (topic without node id, no unique_id) first.
-        publishMQTTpromise(ha.legacyDiscoveryTopic(data),'',true).then(() => {
-            return publishMQTTpromise(ha.discoveryTopic(opts.systemId,data),JSON.stringify(payload),true);
+        let writable = ha.isWritableEntity(data,config.mqtt.discovery_writable,config.mqtt.set_allowlist);
+        let entity = ha.discoveryEntity(data,opts,writable);
+        // Remove the entity of older versions (topic without node id, no unique_id) and the entity
+        // of this register on another platform (sensor <-> number/switch/select) first.
+        let clear = [ha.legacyDiscoveryTopic(data)];
+        for (const component of ha.COMPONENTS) {
+            if(component!==entity.component) clear.push(ha.discoveryTopic(opts.systemId,data,component));
+        }
+        Promise.all(clear.map(t => publishMQTTpromise(t,'',true))).then(() => {
+            return publishMQTTpromise(ha.discoveryTopic(opts.systemId,data,entity.component),JSON.stringify(entity.payload),true);
         }).then(() => {
             logx(`Adding MQTT Discovery object, register ${data.register}`,'info',"MQTT");
         }).catch(() => {
@@ -1375,7 +1407,7 @@ async function removeMQTTdiscovery(data) {
     if(i===-1) return;
     let systemId = getSystemId();
     if(systemId===undefined) return;
-    publishMQTTpromise(ha.discoveryTopic(systemId,data),'',true).then(() => {
+    Promise.all(ha.COMPONENTS.map(c => publishMQTTpromise(ha.discoveryTopic(systemId,data,c),'',true))).then(() => {
         let i = mqttDiscoverySensors.indexOf(key);
         if(i!==-1) mqttDiscoverySensors.splice(i,1);
         logx(`Removed MQTT Discovery object, register ${data.register}`,'info',"MQTT");

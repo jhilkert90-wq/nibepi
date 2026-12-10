@@ -144,3 +144,58 @@ test('safeModelName rejects paths', () => {
     assert.strictEqual(ha.safeModelName('../../etc/passwd'), undefined);
     assert.strictEqual(ha.safeModelName(undefined), undefined);
 });
+
+test('isWritableEntity: off, all, list and allowlist', () => {
+    const rw = { register: '47011', mode: 'R/W' };
+    const ro = { register: '40004', mode: 'R' };
+    assert.strictEqual(ha.isWritableEntity(rw, false, []), false);
+    assert.strictEqual(ha.isWritableEntity(rw, undefined, []), false);
+    assert.strictEqual(ha.isWritableEntity(rw, true, []), true);
+    assert.strictEqual(ha.isWritableEntity(ro, true, []), false);
+    assert.strictEqual(ha.isWritableEntity(rw, ['47011'], []), true);
+    assert.strictEqual(ha.isWritableEntity(rw, [47012], []), false);
+    assert.strictEqual(ha.isWritableEntity(rw, true, ['47012']), false);
+    assert.strictEqual(ha.isWritableEntity(rw, true, [47011]), true);
+});
+
+test('writableComponent and numberRange', () => {
+    assert.strictEqual(ha.writableComponent({ min: '0', max: '1', factor: 1 }), 'switch');
+    assert.strictEqual(ha.writableComponent({ min: '0', max: '1', factor: 10 }), 'number');
+    assert.strictEqual(ha.writableComponent({ min: '0', max: '4', factor: 1, map: [{ 0: 'Normal' }] }), 'select');
+    assert.strictEqual(ha.writableComponent({ min: '-10', max: '10', factor: 1 }), 'number');
+    assert.deepStrictEqual(ha.numberRange({ min: '-30000', max: '30000', factor: 10, size: 's16' }), { min: -3000, max: 3000, step: 0.1 });
+    // 0/0 means "no limit given": the size decides.
+    assert.deepStrictEqual(ha.numberRange({ min: '0', max: '0', factor: 1, size: 'u8' }), { min: 0, max: 255, step: 1 });
+    assert.deepStrictEqual(ha.numberRange({ min: '0', max: '0', factor: 10, size: 's8' }), { min: -12.8, max: 12.7, step: 0.1 });
+});
+
+test('discoveryEntity: number, switch, select and read-only', () => {
+    const opts = { topic: 'nibe/', systemId: 'abc', model: 'VVM500' };
+    const num = ha.discoveryEntity({ register: '47011', titel: 'Heat Offset S1', unit: '', size: 's8', factor: 1, mode: 'R/W', min: '-10', max: '10' }, opts, true);
+    assert.strictEqual(num.component, 'number');
+    assert.strictEqual(num.payload.command_topic, 'nibe/47011/set');
+    assert.strictEqual(num.payload.default_entity_id, 'number.nibe_heat_offset_s1');
+    assert.strictEqual(num.payload.min, -10);
+    assert.strictEqual(num.payload.max, 10);
+    assert.strictEqual(num.payload.step, 1);
+    assert.strictEqual(num.payload.mode, 'box');
+    assert.strictEqual(num.payload.entity_category, 'config');
+    assert.strictEqual('state_class' in num.payload, false);
+    const temp = ha.discoveryEntity({ register: '47398', titel: 'Room sensor setpoint S1', unit: '°C', size: 's16', factor: 10, mode: 'R/W', min: '50', max: '300' }, opts, true);
+    assert.strictEqual(temp.payload.device_class, 'temperature');
+    assert.strictEqual(temp.payload.unit_of_measurement, '°C');
+    assert.strictEqual(temp.payload.min, 5);
+    assert.strictEqual(temp.payload.step, 0.1);
+    const sw = ha.discoveryEntity({ register: '40881', titel: '=+Adjust Affect system8', unit: '', size: 'u8', factor: 1, mode: 'R/W', min: '0', max: '1' }, opts, true);
+    assert.strictEqual(sw.component, 'switch');
+    assert.strictEqual(sw.payload.payload_on, '1');
+    assert.strictEqual(sw.payload.state_off, '0');
+    const sel = ha.discoveryEntity({ register: '47260', titel: 'Fan Mode', unit: '', size: 'u8', factor: 1, mode: 'R/W', min: '0', max: '2', map: [{ 0: 'Normal' }, { 1: 'Speed 1' }, { 2: 'Speed 2' }] }, opts, true);
+    assert.strictEqual(sel.component, 'select');
+    assert.deepStrictEqual(sel.payload.options, ['Normal', 'Speed 1', 'Speed 2']);
+    assert.strictEqual(sel.payload.command_template, '{{ {"Normal":0,"Speed 1":1,"Speed 2":2}[value] }}');
+    const ro = ha.discoveryEntity({ register: '47011', titel: 'Heat Offset S1', unit: '', size: 's8', factor: 1, mode: 'R/W' }, opts, false);
+    assert.strictEqual(ro.component, 'sensor');
+    assert.strictEqual('command_topic' in ro.payload, false);
+    assert.strictEqual(ha.discoveryTopic('abc', { register: '47011' }, 'number'), 'homeassistant/number/nibepi_abc/47011/config');
+});

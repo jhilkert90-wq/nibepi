@@ -19,6 +19,9 @@ Details: [docs/FORK.md](docs/FORK.md).
 - An unsupported pump model no longer crashes NibePi.
 
 ### Added
+- Writable registers as Home Assistant `number`/`switch`/`select` entities
+  (`mqtt.discovery_writable`: `true` for all, or a list), read in the background
+  (`mqtt.discovery_writable_interval_s`).
 - Options `system.alarm_reset`, `system.telemetry`, `mqtt.set_allowlist`.
 - MQTT topics `<topic>status` and `<topic>alarm_reset`.
 - Unit tests (`npm test`).

@@ -12,6 +12,10 @@ _Last updated: 2026-12-10 (1.2.2)_
 - Next: owner installs branch 1.2.2 (node-red-contrib-nibepi branch 1.2.2 points to it), checks
   the HA entities (new device "NIBE VVM500", entity ids should stay `sensor.nibe_<title>`) and
   watches `<topic>alarm_reset` and the `Alarm` log at the next alarm 251.
+- Owner asked whether writable registers can be controlled from HA and wants all of them:
+  `mqtt.discovery_writable: true` (opt-in, default false) makes every writable register a
+  number/switch/select entity; unpolled ones are read in the background (one per 10 s).
+- Next for the owner: set `discovery: true` and `discovery_writable: true`; after ~75 min all
+  ~450 writable VVM 500 registers should be in HA; check a few (heat offset, room setpoint).
 - Open: whether HA accepts `default_entity_id` on the owner's HA version (fallback: entity ids
-  get the device-name prefix); whether writable registers should become HA `number` entities;
-  whether a set allowlist should be configured.
+  get the device-name prefix); whether a set allowlist should be configured.

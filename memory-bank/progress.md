@@ -6,11 +6,13 @@
   resend); MQTT fixes (retained commands, non-numeric payloads, adjust_s1/s2 Buffer, single
   client); s32/s8 decoding and missing-sensor values; cloud ping opt-in; safe model require;
   unit tests for `lib/ha.js`.
+- 2026-12-10, 1.2.2: writable registers as HA number/switch/select (`mqtt.discovery_writable`),
+  background reading of unpolled writable registers.
 
 ## Not tested on hardware
 - Nothing in 1.2.2 has run against a real pump yet (no hardware in the coding session).
 
 ## Known gaps
-- Writable registers are HA sensors only.
+- RMU40 writable registers are not read in the background.
 - `docker/nibepi/index.js` is an old copy and has none of the fixes.
 - S-series reads one register, so 32-bit values are wrong there.

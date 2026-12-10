@@ -28,6 +28,7 @@
         "pass":"",
         "topic":"nibe/modbus/",
         "discovery":false,
+        "discovery_writable":false,
         "set_allowlist":[]
     },
     "system": {

@@ -51,6 +51,31 @@ Discovery is sent again after every MQTT reconnect and when HA announces `online
 `<id>` is `config.system.id` or, if empty, derived from the MAC address (same value the old
 cloud ping used).
 
+## Writable registers in Home Assistant
+With `"mqtt": {"discovery": true, "discovery_writable": true}` every writable register of the
+pump becomes a controllable HA entity (a list such as `["47011", "47398"]` limits it to those):
+
+- `switch` for 0/1 registers, `select` for registers with a value map (HA sends the text, a
+  `command_template` turns it into the number), `number` (box) for the rest, with min/max/step
+  from the register; where the register gives no limits (0/0) the range of its size is used.
+- Commands go to `<topic><register>/set`; nibepi still checks min/max before writing and reads
+  the register back afterwards.
+- The entities have `entity_category: config`, so they do not flood auto-generated dashboards.
+- Writable registers that are not polled are read one at a time in the background
+  (`discovery_writable_interval_s`, default 10 s; one read per interval takes only a small share
+  of the pump's read slots). An entity appears after its first read, so with ~450 writable
+  registers (VVM 500) all of them exist after about 75 minutes; the values are refreshed in the
+  same cycle. Changes made on the pump's display show up in HA within that cycle, or at once for
+  registers you poll.
+- A non-empty `set_allowlist` also limits which registers get controllable entities.
+- A register that was a `sensor` before becomes `number.`/`switch.`/`select.nibe_<title>`
+  (its old sensor entity is removed); automations that used `sensor.nibe_<title>` for a writable
+  register need the new entity id. Set `discovery_writable` back to `false` and the sensors return.
+- RMU40 registers (1xxxx) are not read in the background.
+
+Caution: every writable setting of the heat pump can then be changed from HA by anyone who can
+use HA and by automations. Restrict it with `set_allowlist` or a list if that is too much.
+
 ## MQTT robustness and safety
 - Commands (`.../set`, `.../add`, `.../remove`) from **retained** messages are ignored; before,
   a retained `set` was written to the pump again on every reconnect.
@@ -79,7 +104,6 @@ cloud ping used).
 - Loop variables in the model loading are no longer implicit globals.
 
 ## Not changed
-- Writable registers are still published as HA `sensor`, not `number`/`select`.
 - The built-in MQTT broker, the Modbus TCP server on `0.0.0.0:8502` and `mqtt://` without TLS.
 - `docker/nibepi/index.js` (an older copy) and the S-series decoding of 32-bit registers
   (only one register is read).
