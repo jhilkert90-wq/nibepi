@@ -217,3 +217,19 @@ test('duplicated titles get unique entity ids and names', () => {
     const c = ha.discoveryPayload(regs[2], opts);
     assert.equal(c.default_entity_id, 'sensor.nibe_bt1_outdoor_temperature');
 });
+
+test('ha_options make a select with numeric state and command', () => {
+    const reg = { register: '47137', titel: 'Operational mode', mode: 'R/W', size: 'u8', factor: 1, min: '0', max: '2',
+        ha_options: { 0: 'Auto', 1: 'Manual', 2: 'Add. heat only' } };
+    const e = ha.discoveryEntity(reg, { topic: 'nibe/', systemId: 'abc', version: 'x' }, true);
+    assert.equal(e.component, 'select');
+    assert.deepEqual(e.payload.options, ['Auto', 'Manual', 'Add. heat only']);
+    assert.match(e.payload.value_template, /"1":"Manual"/);
+    assert.equal(e.payload.command_template, '{{ {"Auto":0,"Manual":1,"Add. heat only":2}[value] }}');
+    assert.equal(e.payload.unit_of_measurement, undefined);
+    // Not writable: stays a numeric sensor.
+    assert.equal(ha.discoveryEntity(reg, { topic: 'nibe/', systemId: 'abc', version: 'x' }, false).component, 'sensor');
+    // Broken option lists are ignored.
+    assert.equal(ha.writableComponent({ ...reg, ha_options: [] }), 'number');
+    assert.equal(ha.writableComponent({ ...reg, ha_options: { x: 'a' } }), 'number');
+});

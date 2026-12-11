@@ -58,6 +58,10 @@ pump becomes a controllable HA entity (a list such as `["47011", "47398"]` limit
 - `switch` for 0/1 registers, `select` for registers with a value map (HA sends the text, a
   `command_template` turns it into the number), `number` (box) for the rest, with min/max/step
   from the register; where the register gives no limits (0/0) the range of its size is used.
+- `"ha_options": {"0": "Auto", "1": "Manual"}` in a model entry makes a `select` too, but
+  only for HA: the MQTT state stays the number (a `value_template` shows the name), so flows
+  that read the register keep working. VVM500 has them for 47041, 47137, 47138, 47384, 47385,
+  47442, 48043, 48132 and 48981.
 - Commands go to `<topic><register>/set`; nibepi still checks min/max before writing and reads
   the register back afterwards.
 - The entities have `entity_category: config`, so they do not flood auto-generated dashboards.

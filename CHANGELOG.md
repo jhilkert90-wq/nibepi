@@ -10,6 +10,12 @@ Details: [docs/FORK.md](docs/FORK.md).
   frequency bands 48665–48669, 49389–49429), 6 removed (48659–48664), 5 changed (40043 title,
   41928, 44065, 47046, 48467 limits).
 
+### Added
+- Home Assistant: modes of the VVM500 (hot water comfort mode, operational mode, heat medium
+  pump mode, temporary lux, holiday, preset flow, price source, date/time format) appear as a
+  select with names instead of a number field when `discovery_writable` is on. The MQTT value
+  stays numeric. Other models can get the same with `ha_options` in their model file.
+
 ### Fixed
 - Home Assistant: registers with the same title (e.g. several "Night cooling" registers) no
   longer collide; their entity id and name get the register number.

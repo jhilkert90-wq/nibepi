@@ -15,5 +15,7 @@
 - VVM500.json has 14 titles used by several registers (night cooling, F135 relay status, BT22,
   cut-off frequency); HA would suffix entity ids `_2` in random order, so ids include the
   register number for those.
+- A `map` in a model entry changes the published MQTT state from the number to the text
+  (`register[index].data = valueMap` in the decoder); anything reading it numerically breaks.
 - Model files: 1226 kWh registers across all models; 16-bit kWh/Wh registers are settings
   (meter factors), not counters. Some model files contain a broken `�C` unit.
