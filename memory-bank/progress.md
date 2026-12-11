@@ -16,7 +16,8 @@
   firmware 9710), alarm 251 was reset at start. Writes before the model load are now queued.
 
 ## Not tested on hardware
-- Nothing in 1.2.2 has run against a real pump yet (no hardware in the coding session).
+- 1.2.2 runs on the owner's pump since 2026-12-11; not yet confirmed: alarm-251 reset
+  over time, HA entities, writable entities, queued writes after start.
 
 ## Known gaps
 - RMU40 writable registers are not read in the background.
