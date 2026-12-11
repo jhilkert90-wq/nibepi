@@ -17,6 +17,8 @@ Details: [docs/FORK.md](docs/FORK.md).
   stays numeric. Other models can get the same with `ha_options` in their model file.
 
 ### Fixed
+- Writes sent right after Node-RED starts, before the pump's register list is loaded, are
+  queued and sent once it is loaded (they were dropped with "Register dont exist").
 - Home Assistant: registers with the same title (e.g. several "Night cooling" registers) no
   longer collide; their entity id and name get the register number.
 

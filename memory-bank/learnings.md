@@ -17,5 +17,9 @@
   register number for those.
 - A `map` in a model entry changes the published MQTT state from the number to the text
   (`register[index].data = valueMap` in the decoder); anything reading it numerically breaks.
+- On the owner's Pi (2026-12-11 log) flows write registers about 1 s before the model is
+  loaded ("Nibe VVM500 connected"); upstream dropped those writes ("Register dont exist").
+  "Error: Register (40047/40071) not in database" at start is the harmless supply-sensor probe
+  in config_node.js (VVM500 has neither).
 - Model files: 1226 kWh registers across all models; 16-bit kWh/Wh registers are settings
   (meter factors), not counters. Some model files contain a broken `�C` unit.

@@ -12,6 +12,8 @@
   (`ha.duplicateTitles`); owner's node-red-contrib-nibepi changes reviewed and merged there
   (see that repo's `docs/PLAN.md`).
 - 2026-12-11: `ha_options` (HA-only value names) for 9 VVM500 mode registers → select entities.
+- 2026-12-11: owner installed 1.2.2 on the Pi; it starts, VVM500 detected (891 registers,
+  firmware 9710), alarm 251 was reset at start. Writes before the model load are now queued.
 
 ## Not tested on hardware
 - Nothing in 1.2.2 has run against a real pump yet (no hardware in the coding session).

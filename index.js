@@ -515,6 +515,7 @@ const announcment = (msg,cb) => {
             }
             cb(null,true)
             startAlarmWatch();
+            flushPendingWrites();
             console.log(`Nibe ${model} connected`);
             console.log(`Firmware ${firmware}`);
             console.log(`Register is set. Length: ${register.length}`)
@@ -552,6 +553,7 @@ const announcment = (msg,cb) => {
                 }
                 cb(null,true)
                 startAlarmWatch();
+                flushPendingWrites();
                 console.log(`${model} connected`);
                 console.log(`Firmware ${firmware}`);
                 console.log(`Register is set. Length: ${register.length}`)
@@ -704,8 +706,40 @@ async function reqData (address) {
 }
 
 
+// Writes that arrive before the model's register list is loaded (Node-RED flows start a
+// moment before the pump answers) are kept and sent once the list is there.
+const pendingWrites = new Map();
+const PENDING_MAX = 200;
+const PENDING_MAX_AGE_MS = 5*60*1000;
+const flushPendingWrites = () => {
+    if(pendingWrites.size===0) return;
+    const now = Date.now();
+    const items = [...pendingWrites.values()];
+    pendingWrites.clear();
+    logx(`Sending ${items.length} write(s) queued before the register list was loaded`,'info',"Data");
+    for (const w of items) {
+        if(now-w.time>PENDING_MAX_AGE_MS) {
+            logx(`Register ${w.address}: queued write too old, dropped`,'error',"Data");
+            w.cb('Queued write too old');
+            continue;
+        }
+        setData(w.address,w.value,w.cb,w.opts);
+    }
+}
 const setData = (address,value,cb=()=>{},opts={}) => {
     console.log(`Setting data in register ${address}: ${value}`)
+    if((register===undefined || register.length===0) && String(address).charAt(0)!=="1") {
+        // Same register written twice before the list is loaded: the newer value wins.
+        if(pendingWrites.size<PENDING_MAX || pendingWrites.has(String(address))) {
+            const old = pendingWrites.get(String(address));
+            if(old!==undefined) old.cb('Replaced by a newer write');
+            pendingWrites.set(String(address),{address:address,value:value,cb:cb,opts:opts,time:Date.now()});
+            console.log(`Register list not loaded yet, write to ${address} queued`);
+        } else {
+            cb('Too many writes queued before the register list was loaded');
+        }
+        return;
+    }
     var output = setDataValue({register:address,value:value})
     if(output===-1) {
         let err = ('Register dont exist')
